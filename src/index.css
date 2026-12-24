@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: 19 32 67;
+  --brand-primary-2: 27 43 87;
+  --brand-accent: 47 95 222;
+  --brand-highlight: 244 180 0;
+  --brand-paper: 245 246 250;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  @apply bg-paper text-slate-900 font-body antialiased;
+}
+
+/* A single centered "phone" column — the app is mobile-first,
+   this just keeps it readable on wider screens too. */
+.app-shell {
+  @apply mx-auto min-h-screen w-full max-w-[480px] bg-paper shadow-[0_0_40px_rgba(0,0,0,0.06)];
+}
+
+/* Core UI Keyframes used by drawers, bars, and confirmation screens */
+@keyframes fadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes slideUp {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes slideLeft {
+  0% { opacity: 0; transform: translate3d(18px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Welcome Screen Smooth Keyframes (GPU-composited) */
+@keyframes caforaFadeInUp {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes caforaLogoScaleIn {
+  0% { opacity: 0; transform: scale(0.84); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes caforaZoomHero {
+  0% { opacity: 0; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes caforaFloatSlow {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+
+@keyframes caforaFloatParticle {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.35; }
+  50% { transform: translate3d(10px, -22px, 0) scale(1.12); opacity: 0.72; }
+}
+
+@keyframes caforaGradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes caforaLuxurySheen {
+  0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  40% { opacity: 0.35; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+
+@keyframes caforaProgressBar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-animate,
+  .welcome-float,
+  .welcome-particle,
+  .welcome-gradient,
+  .welcome-sheen,
+  .welcome-progress,
+  .login-animate,
+  .login-float,
+  [class*="animate-[fadeIn"],
+  [class*="animate-[slideUp"],
+  [class*="animate-[slideLeft"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Printable QR Card Styles */
+@media print {
+  @page {
+    margin: 6mm;
+    size: A4 portrait;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print\:break-before-page {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .qr-card {
+    box-shadow: none !important;
+    border: 1.5px solid #132043 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* Target QR Code SVG size in print */
+  .qr-card svg {
+    width: 90px !important;
+    height: 90px !important;
+  }
+}

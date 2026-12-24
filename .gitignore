@@ -1,0 +1,12 @@
+node_modules
+dist
+backend/target
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+Credential.txt
+AI-Development-Resources/
+.DS_Store
+Thumbs.db

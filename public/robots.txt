@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /$
+Disallow: /master
+Disallow: /franchise
+Disallow: /cafe
+Disallow: /admin
+Disallow: /login
+Disallow: /reset-password
+Disallow: /qr
+Disallow: /menu/
+
+# Update domain if deploying on a custom domain
+Sitemap: https://vishyani.app/sitemap.xml

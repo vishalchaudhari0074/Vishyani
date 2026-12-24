@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="caforaBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132043" />
+      <stop offset="55%" stop-color="#1b2b57" />
+      <stop offset="100%" stop-color="#2f5fde" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#caforaBg)" />
+  <path d="M23 16C23 13 26 11.5 26 8.5" stroke="#f4b400" stroke-width="3" stroke-linecap="round" />
+  <path d="M31.5 14.5C31.5 11.5 34.5 10 34.5 7" stroke="#f4b400" stroke-width="3" stroke-linecap="round" />
+  <path d="M40 16C40 13 43 11.5 43 8.5" stroke="#f4b400" stroke-width="3" stroke-linecap="round" />
+  <path d="M16 23H44V35.5C44 43 38 49 30.5 49H29.5C22 49 16 43 16 35.5V23Z" fill="#ffffff" fill-opacity="0.96" />
+  <path d="M44 26H47C50.5 26 53 28.5 53 32C53 35.5 50.5 38 47 38H43.5" stroke="#ffffff" stroke-opacity="0.96" stroke-width="3.8" stroke-linecap="round" />
+  <rect x="23" y="29" width="5.2" height="5.2" rx="1.2" fill="#132043" />
+  <rect x="31.8" y="29" width="5.2" height="5.2" rx="1.2" fill="#2f5fde" />
+  <rect x="23" y="37.8" width="5.2" height="5.2" rx="1.2" fill="#2f5fde" />
+  <rect x="31.8" y="37.8" width="5.2" height="5.2" rx="1.2" fill="#f4b400" />
+  <path d="M14 54H46" stroke="#f4b400" stroke-width="3.4" stroke-linecap="round" />
+</svg>
