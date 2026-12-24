@@ -48,6 +48,7 @@ export interface OrderDetails {
   orderTime: string;
   createdAt?: string;
   status?: OrderStatus;
+  notes?: string;
 }
 
 export type CheckoutStep = "cart" | "customer_info" | "review" | "confirmation";

@@ -206,6 +206,25 @@ export async function updateStaffMemberPermissions(
   return { success: true };
 }
 
+export async function removeStaffMember(
+  memberId: string,
+  cafeId: string
+): Promise<{ success: boolean; error?: string }> {
+  if (isSpringBackendEnabled) {
+    const res = await apiRequest<void>(`/cafes/${cafeId}/staff/${memberId}`, { method: "DELETE" });
+    return res.ok ? { success: true } : { success: false, error: res.error };
+  }
+  const sb = requireClient();
+  const { error } = await sb
+    .from("cafe_members")
+    .delete()
+    .eq("id", memberId)
+    .eq("cafe_id", cafeId)
+    .eq("role", "staff");
+  if (error) return { success: false, error: error.message };
+  return { success: true };
+}
+
 export async function fetchCafeActivityLogs(cafeId: string, limit = 50): Promise<ActivityLogRecord[]> {
   if (isSpringBackendEnabled) {
     const res = await apiRequest<ActivityLogRecord[]>(`/cafes/${cafeId}/activity-logs?limit=${limit}`);

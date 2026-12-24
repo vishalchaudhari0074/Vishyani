@@ -10,6 +10,8 @@ interface Props {
   hasWhatsApp?: boolean;
   isSubmitting?: boolean;
   submitError?: string | null;
+  notes?: string;
+  onNotesChange?: (notes: string) => void;
   onConfirmSendWhatsApp: () => void;
   onEditOrder: () => void;
   onEditCustomer: () => void;
@@ -25,6 +27,8 @@ export function OrderReviewModal({
   hasWhatsApp = true,
   isSubmitting = false,
   submitError = null,
+  notes = "",
+  onNotesChange,
   onConfirmSendWhatsApp,
   onEditOrder,
   onEditCustomer,
@@ -109,6 +113,31 @@ export function OrderReviewModal({
               ))}
             </div>
           </div>
+
+          {onNotesChange && (
+            <div className="mb-4">
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="order-notes-input"
+                  className="text-xs font-bold uppercase tracking-wider text-slate-400"
+                >
+                  Special Instructions (Optional)
+                </label>
+                <span className="text-[11px] font-medium text-slate-400">
+                  {notes.length}/250
+                </span>
+              </div>
+              <textarea
+                id="order-notes-input"
+                rows={2}
+                maxLength={250}
+                value={notes}
+                onChange={(e) => onNotesChange(e.target.value)}
+                placeholder="e.g. Less spicy, no ice, extra napkins..."
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blueink focus:outline-none focus:ring-2 focus:ring-blueink/15"
+              />
+            </div>
+          )}
 
           <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
             <div className="flex items-center justify-between text-xs text-slate-500">

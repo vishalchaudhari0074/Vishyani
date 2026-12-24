@@ -18,6 +18,7 @@ import { invokeUserProvisioning, logoutAdmin } from "../../services/authService"
 import { THEME_PRESETS, normalizeHexColor } from "../../utils/themeUtils";
 import { WELCOME_ANIMATION_OPTIONS } from "../../utils/welcomeUtils";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
+import { SpotlightCard } from "../../components/ui/SpotlightCard";
 import { useToast } from "../../components/ui/ToastProvider";
 import type {
   ActivityLogRecord,
@@ -317,30 +318,33 @@ export function MasterDashboardPage({ authContext, onLoggedOut }: Props) {
       ) : activeTab === "overview" && analytics ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Franchises</div>
-              <div className="mt-1 text-2xl font-black text-navy">{analytics.summary.totalFranchises}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-navy">{analytics.summary.totalFranchises}</div>
               <div className="text-[11px] text-slate-500">
                 {analytics.summary.activeFranchises} active • {analytics.summary.suspendedFranchises} suspended
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Total Cafes</div>
-              <div className="mt-1 text-2xl font-black text-blueink">{analytics.summary.totalCafes}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-blueink">{analytics.summary.totalCafes}</div>
               <div className="text-[11px] text-slate-500">{analytics.summary.activeCafes} active cafes</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Platform Admins</div>
-              <div className="mt-1 text-2xl font-black text-indigo-600">{analytics.summary.totalAdmins}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-indigo-600">{analytics.summary.totalAdmins}</div>
               <div className="text-[11px] text-slate-500">Franchise & Cafe Owners</div>
-            </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard
+              spotlightColor="rgba(16, 185, 129, 0.14)"
+              className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm"
+            >
               <div className="text-[11px] font-bold uppercase text-emerald-800">Overall Sales</div>
-              <div className="mt-1 text-2xl font-black text-emerald-700">
+              <div className="kpi-value mt-1 text-2xl font-black text-emerald-700">
                 ₹{Number(analytics.summary.overallSales).toLocaleString("en-IN")}
               </div>
               <div className="text-[11px] text-emerald-700">{analytics.summary.totalOrders} total orders</div>
-            </div>
+            </SpotlightCard>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">

@@ -117,3 +117,19 @@ The current single-tenant codebase scores **22 / 100** on security (matching `Au
 - **Risk of Modification:** Low-Medium.
 - **Dependencies:** `13_notifications_and_activity_logs.sql`, `15_database_functions.sql`, `16_database_triggers.sql`.
 - **Testing Requirements:** Test rapid-fire order/claim spam throttling and verify `activity_logs` records actor, role, tenant, action, and timestamp.
+
+---
+
+## 3. Remediation Status Addendum (2026-12-25)
+
+| Area | Status | Notes |
+|---|---|---|
+| Storage SVG XSS & cross-tenant folder paths | **Fixed in SQL (pending live apply)** | `26_security_and_rpc_hardening.sql` removes `image/svg+xml`, enforces `cafes.franchise_id = folder[2]`, adds UUID regex guards; client MIME/size checks in `cafeSettingsService.ts`. |
+| Arbitrary `p_user_id` probing in helper RPCs | **Fixed in SQL (pending live apply)** | `_can_inspect_user()` guard added in migration `26`. |
+| Edge Function CORS, pagination & cross-tenant hijack | **Fixed locally (pending deploy)** | `supabase/functions/admin-provision-user/index.ts` restricts CORS via `ALLOWED_ORIGINS`, paginates user lookup, blocks cross-tenant reuse & multi-tenant global suspend/reset. |
+| Reward claim integrity & terminal order states | **Fixed in SQL (pending live apply)** | Migration `26` enforces `PENDING`, `expiry_date`, `visit_number` bounds, order phone ownership, and locks `Completed`/`Cancelled` transitions. |
+| Security headers & `.env.example` hygiene | **Fixed & verified** | `vercel.json` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`; `.env.example` sanitized. |
+| Admin destructive action confirmations | **Fixed & verified** | All native `window.confirm()` / `confirm()` calls replaced with accessible `ConfirmModal` + `ToastProvider`. |
+| `Free-OTP-Gateway-main` security review | **Rejected — not integrated** | Runs `NanoHTTPD` over plaintext HTTP `:8080`, accepts API keys in query strings (`?api_key=`), relies on a single Android phone (SPOF), and poses India DLT compliance risk. |
+| Local `Credential.txt` file | **Pending manual user action** | File exists locally (never read or committed; ignored via `.gitignore`). Rotate any credentials inside it and delete manually. |
+| Anonymous customer phone lookup hardening | **Pending live environment verification** | `VITE_API_BASE_URL` Spring Boot mode uses signed HMAC `X-Tracking-Token`; direct Supabase mode relies on RPC scoping and should be verified via `rls_and_integrity_tests.sql`. |

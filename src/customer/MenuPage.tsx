@@ -47,6 +47,7 @@ export function MenuPage({ resolvedContext }: Props) {
     getLocalCustomerProfile(cafe.id)
   );
   const [completedOrder, setCompletedOrder] = useState<OrderDetails | null>(null);
+  const [orderNotes, setOrderNotes] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [customerOrders, setCustomerOrders] = useState<OrderDetails[]>([]);
@@ -220,6 +221,7 @@ export function MenuPage({ resolvedContext }: Props) {
         customerName: customerInfo.name,
         customerPhone: customerInfo.phone,
         lines,
+        notes: orderNotes.trim() || undefined,
       });
 
       if (!result.success || !result.order) {
@@ -230,6 +232,7 @@ export function MenuPage({ resolvedContext }: Props) {
       const savedOrder = result.order;
       setCompletedOrder(savedOrder);
       setCustomerOrders((prev) => [savedOrder, ...prev]);
+      setOrderNotes("");
 
       if (cafe.customerSettings?.allow_whatsapp_dispatch !== false && cafe.whatsappNumber) {
         const message = formatWhatsAppOrderMessage(savedOrder, cafe.name, cafe.currencySymbol);
@@ -520,6 +523,8 @@ export function MenuPage({ resolvedContext }: Props) {
           hasWhatsApp={Boolean(cafe.whatsappNumber && cafe.customerSettings?.allow_whatsapp_dispatch !== false)}
           isSubmitting={isSubmitting}
           submitError={submitError}
+          notes={orderNotes}
+          onNotesChange={setOrderNotes}
           onConfirmSendWhatsApp={handleSendWhatsAppOrder}
           onEditOrder={() => setCheckoutStep("cart")}
           onEditCustomer={() => setCheckoutStep("customer_info")}

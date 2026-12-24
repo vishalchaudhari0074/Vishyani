@@ -1,6 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { fetchCafeMembers, updateStaffMemberPermissions } from "../../services/cafeSettingsService";
+import {
+  fetchCafeMembers,
+  removeStaffMember,
+  updateStaffMemberPermissions,
+} from "../../services/cafeSettingsService";
 import { invokeUserProvisioning } from "../../services/authService";
+import { ConfirmModal } from "../ui/ConfirmModal";
+import { useToast } from "../ui/ToastProvider";
 import type { CafeStaffMember, StaffPermissions } from "../../types/saas";
 
 interface Props {
@@ -39,6 +45,10 @@ export function CafeStaffTab({ cafeId }: Props) {
   const [perms, setPerms] = useState<StaffPermissions>(DEFAULT_PERMS);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [resetTarget, setResetTarget] = useState<CafeStaffMember | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<CafeStaffMember | null>(null);
+  const toast = useToast();
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -157,12 +167,32 @@ export function CafeStaffTab({ cafeId }: Props) {
                   <div className="text-xs text-slate-500">{m.profile?.email}</div>
                 </div>
                 {m.role === "staff" && (
-                  <button
-                    onClick={() => toggleActive(m)}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                  >
-                    {m.is_active ? "Disable Access" : "Enable Access"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTarget(m);
+                        setResetPassword("");
+                      }}
+                      className="min-h-[36px] rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blueink hover:bg-blue-100"
+                    >
+                      Reset Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(m)}
+                      className="min-h-[36px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {m.is_active ? "Disable Access" : "Enable Access"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRemoveTarget(m)}
+                      className="min-h-[36px] rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -248,6 +278,92 @@ export function CafeStaffTab({ cafeId }: Props) {
           </form>
         </div>
       )}
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setFeedback(null);
+              const res = await invokeUserProvisioning({
+                action: "reset_user_password",
+                cafeId,
+                targetUserId: resetTarget.user_id,
+                password: resetPassword,
+              });
+              setBusy(false);
+              if (!res.success) {
+                setFeedback({ type: "error", message: res.error || "Could not reset password." });
+                toast.error(res.error || "Could not reset password.");
+                return;
+              }
+              const emailLabel = resetTarget.profile?.email || "staff member";
+              setResetTarget(null);
+              setResetPassword("");
+              setFeedback({ type: "success", message: `Password updated for ${emailLabel}.` });
+              toast.success(`Password updated for ${emailLabel}.`);
+            }}
+            className="w-full max-w-md rounded-2xl bg-white p-5 space-y-3 shadow-xl"
+          >
+            <h3 className="font-display text-lg font-bold text-navy">Reset Staff Password</h3>
+            <p className="text-xs text-slate-500">
+              Set a new temporary password for <strong>{resetTarget.profile?.email}</strong>.
+            </p>
+            <input
+              type="password"
+              required
+              minLength={8}
+              placeholder="New Password (min 8 chars)"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="rounded-xl border px-4 py-2 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl bg-blueink px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+              >
+                {busy ? "Updating..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(removeTarget)}
+        title="Remove Staff Member"
+        message={`Remove ${removeTarget?.profile?.full_name || "this staff member"} (${removeTarget?.profile?.email || ""}) from this cafe? They will immediately lose access.`}
+        confirmLabel="Remove Staff"
+        destructive={true}
+        loading={busy}
+        onConfirm={async () => {
+          if (!removeTarget) return;
+          setBusy(true);
+          const res = await removeStaffMember(removeTarget.id, cafeId);
+          setBusy(false);
+          const removedEmail = removeTarget.profile?.email || "staff member";
+          setRemoveTarget(null);
+          if (!res.success) {
+            setFeedback({ type: "error", message: res.error || "Failed to remove staff member." });
+            toast.error(res.error || "Failed to remove staff member.");
+            return;
+          }
+          setFeedback({ type: "success", message: `Removed ${removedEmail} from this cafe.` });
+          toast.success(`Removed ${removedEmail} from this cafe.`);
+          await loadMembers();
+        }}
+        onCancel={() => setRemoveTarget(null)}
+      />
     </div>
   );
 }

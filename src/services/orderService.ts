@@ -22,6 +22,16 @@ function formatOrderTime(createdAt?: string): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+export const ORDER_ITEMS_CHUNK_SIZE = 100;
+
+export function chunkIds<T>(ids: T[], chunkSize = ORDER_ITEMS_CHUNK_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    chunks.push(ids.slice(i, i + chunkSize));
+  }
+  return chunks;
+}
+
 export function mapDbOrderToOrderDetails(dbOrder: any, lineItems: any[] = []): OrderDetails {
   return {
     id: dbOrder.id,
@@ -52,6 +62,7 @@ export function mapDbOrderToOrderDetails(dbOrder: any, lineItems: any[] = []): O
     orderTime: formatOrderTime(dbOrder.created_at),
     createdAt: dbOrder.created_at,
     status: (dbOrder.status || "New") as OrderStatus,
+    notes: dbOrder.notes || undefined,
   };
 }
 
@@ -202,6 +213,7 @@ export async function createCustomerOrder(params: {
       orderTime: formatOrderTime(srv.createdAt),
       createdAt: srv.createdAt,
       status: srv.status as OrderStatus,
+      notes: srv.notes || params.notes || undefined,
     };
     return { success: true, order, trackingToken: res.data.trackingToken };
   }
@@ -255,6 +267,7 @@ export async function createCustomerOrder(params: {
     orderTime: formatOrderTime(srv.createdAt),
     createdAt: srv.createdAt,
     status: srv.status as OrderStatus,
+    notes: srv.notes || params.notes || undefined,
   };
 
   return { success: true, order };
@@ -360,21 +373,23 @@ export async function fetchCafeOrders(
   if (dbOrders.length === 0) return [];
 
   const orderIds = dbOrders.map((o: any) => o.id);
-  const { data: dbItems, error: itemsErr } = await supabase
-    .from("order_items")
-    .select("*")
-    .eq("cafe_id", cafeId)
-    .in("order_id", orderIds);
-
-  if (itemsErr) {
-    throw new Error(itemsErr.message || "Failed to fetch order line items.");
-  }
-
   const itemsByOrderId = new Map<string, any[]>();
-  for (const item of dbItems || []) {
-    const list = itemsByOrderId.get(item.order_id) || [];
-    list.push(item);
-    itemsByOrderId.set(item.order_id, list);
+  for (const idChunk of chunkIds(orderIds)) {
+    const { data: dbItems, error: itemsErr } = await supabase
+      .from("order_items")
+      .select("*")
+      .eq("cafe_id", cafeId)
+      .in("order_id", idChunk);
+
+    if (itemsErr) {
+      throw new Error(itemsErr.message || "Failed to fetch order line items.");
+    }
+
+    for (const item of dbItems || []) {
+      const list = itemsByOrderId.get(item.order_id) || [];
+      list.push(item);
+      itemsByOrderId.set(item.order_id, list);
+    }
   }
 
   return dbOrders.map((o: any) => mapDbOrderToOrderDetails(o, itemsByOrderId.get(o.id) || []));

@@ -1,58 +1,51 @@
-# Suto Cafe — QR Ordering System
+# Vishyani — Multi-Franchise, Multi-Cafe QR Ordering SaaS
 
-## Phase 1 (current): Customer Menu
+Vishyani is a multi-tenant hospitality SaaS platform enabling Master Admins, Franchise Admins, Cafe Admins, and Staff to run tokenized table QR ordering, live kitchen operations, loyalty stamp rewards, custom themes, animated welcome screens, and sales reporting.
 
-Implemented:
-- Cafe branding (name, tagline, blue/navy/gold theme)
-- Table detection from the URL (`?table=1` … `?table=10`), never editable by the customer
-- Invalid Table screen for missing/out-of-range table numbers
-- Centralized menu data (`src/data/menuData.ts`) — nothing is hardcoded in components
-- Categories with horizontal scroll navigation
-- Food cards: image placeholder icon, name, description, price, veg indicator, add/quantity stepper
-- Floating cart bar + cart drawer with running subtotal
-- Cart persists across a page refresh (sessionStorage) but not between browser sessions
+## Architecture & Stack
 
-Not yet built (later phases, per the project plan):
-- Customer details, order review, Order ID, WhatsApp message (Phase 2)
-- QR code generation for all 10 tables (Phase 3)
-- Supabase database — menu, orders (Phase 4)
-- Admin dashboard, login, order management, menu management (Phase 5)
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS
+- **Backend / Database:** Supabase (PostgreSQL, Auth, Row Level Security, `SECURITY DEFINER` RPCs, Edge Functions, Storage, Realtime)
+- **Testing:** Vitest, React Testing Library
+- **Optional Existing Backend Scaffold:** `backend/` (Java Spring Boot `3.4.5` REST API scaffold; frontend defaults to Supabase directly whenever `VITE_API_BASE_URL` is unset)
 
-## Running locally
+## Key Features
+
+- **Public Marketing Site & Technical SEO:** Responsive landing page (`/`), custom 404 page, `public/robots.txt`, `public/sitemap.xml`, `favicon.svg`, `og-image.svg`, JSON-LD structured data, and per-route `SeoHead` (`noindex, nofollow` on private portals and secret QR token routes).
+- **3-Tier Multi-Tenant Administration:**
+  - **Level 1 — Master Admin (`/master`):** Franchise & plan management, feature module toggles, platform welcome screen policies, aggregated non-PII analytics, and activity logs.
+  - **Level 2 — Franchise Admin (`/franchise`):** Cafe provisioning within plan limits, branding/theme inheritance across outlets, Cafe Admin assignment, password reset & suspend/activate controls, and franchise sales analytics.
+  - **Level 3 — Cafe Admin & Staff (`/cafe`, `/cafe/qr`):** Live kitchen queue with debounced Realtime updates (300ms) and persistent `public.notifications`, menu & category management, dynamic tables & revocable QR codes, granular staff permissions (with password reset & safe removal), paginated Order History (25/page), loyalty campaign verification/redemption, and timezone/currency-aware Excel & PDF sales exports (dynamically imported on click).
+- **Customer QR Experience (`/menu/:cafePublicCode/:tableToken`):** Cafe-branded animated welcome screen (`prefers-reduced-motion` aware), searchable menu with `Veg Only` filter, cart persisted per cafe/table, optional order notes (max 250 chars), server-priced ordering, live order tracking, loyalty stamps, and clickable `tel:` / WhatsApp cafe info.
+
+## Local Development
 
 ```bash
-cd frontend
 npm install
+cp .env.example .env.local
+# Fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (never put service-role keys in Vite env vars)
 npm run dev
 ```
 
-Then open, e.g.:
-```
-http://localhost:5173/?table=3
-```
+## Verification Commands
 
-To simulate other tables during development, either edit the `table` query
-param directly, or use the on-screen "pick a table" panel that appears when
-no valid table number is present — it's a testing aid only and isn't part of
-the real customer flow (real customers always arrive via a printed QR code).
-
-## Project structure
-
-```
-frontend/
-  src/
-    components/   # shared UI: Header, CategoryNav, FoodCard, CartBar, CartDrawer, InvalidTable
-    customer/      # MenuPage (customer-facing screens)
-    admin/         # reserved for Phase 5
-    hooks/         # useTable, useCart
-    data/          # cafeConfig.ts, menuData.ts — single source of truth
-    types/         # shared TypeScript types
+```bash
+npm test                                    # Vitest + React Testing Library (14 files, 54 tests)
+npx tsc --noEmit -p tsconfig.app.json       # App TypeScript check
+npx tsc --noEmit -p tsconfig.node.json      # Node/Vite config TypeScript check
+npm run build                               # Production Vite build (dist/)
 ```
 
-## Configuration
+## Database Setup
 
-Edit `src/data/cafeConfig.ts` to change the cafe name, tagline, table count,
-currency symbol, and theme colors. Edit `src/data/menuData.ts` to add, edit,
-remove, or reprice menu items and categories — in Phase 4 this file's shape
-carries over directly into Supabase tables, so the UI components won't need
-to change.
+- **Fresh Supabase project:** Execute `supabase/migrations/01_*.sql` through `26_security_and_rpc_hardening.sql` in numeric order inside the SQL Editor (do **not** run legacy `supabase/schema.sql`).
+- **Existing Supabase project:** Execute `supabase/migrations/26_security_and_rpc_hardening.sql` (idempotent, additive).
+- Deploy the hardened Edge Function `supabase/functions/admin-provision-user/index.ts`.
+- Run `supabase/tests/rls_and_integrity_tests.sql` inside a rolled-back transaction against your Supabase project.
+
+## Documentation
+
+- [CHANGELOG.md](./CHANGELOG.md) — chronological release & phase history
+- [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) — security findings and remediation addendum
+- [PENDING_WORK.md](./PENDING_WORK.md) — remaining live-environment actions and optional future enhancements
+- [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) — deployment reference

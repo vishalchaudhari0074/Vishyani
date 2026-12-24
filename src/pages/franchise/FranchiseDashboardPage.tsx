@@ -13,6 +13,7 @@ import { THEME_PRESETS, getContrastTextColor, normalizeHexColor } from "../../ut
 import { WELCOME_ANIMATION_OPTIONS, WELCOME_FONT_OPTIONS } from "../../utils/welcomeUtils";
 import { WelcomeScreen } from "../../components/customer/WelcomeScreen";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
+import { SpotlightCard } from "../../components/ui/SpotlightCard";
 import { useToast } from "../../components/ui/ToastProvider";
 import type {
   AuthContextResponse,
@@ -126,6 +127,18 @@ export function FranchiseDashboardPage({ authContext, onRefreshAuth, onLoggedOut
   const [cFeatures, setCFeatures] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [confirmArchiveCafe, setConfirmArchiveCafe] = useState<CafeRecord | null>(null);
+  const [adminResetTarget, setAdminResetTarget] = useState<{
+    cafeId: string;
+    userId: string;
+    email: string;
+  } | null>(null);
+  const [adminResetPassword, setAdminResetPassword] = useState("");
+  const [adminSuspendTarget, setAdminSuspendTarget] = useState<{
+    cafeId: string;
+    userId: string;
+    email: string;
+    nextActive: boolean;
+  } | null>(null);
   const toast = useToast();
 
   const [adminTargetCafe, setAdminTargetCafe] = useState<CafeRecord | null>(null);
@@ -384,30 +397,36 @@ export function FranchiseDashboardPage({ authContext, onRefreshAuth, onLoggedOut
       ) : activeTab === "overview" && analytics ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Cafes</div>
-              <div className="mt-1 text-2xl font-black text-navy">
+              <div className="kpi-value mt-1 text-2xl font-black text-navy">
                 {analytics.summary.totalCafes} / {franchise.max_cafes}
               </div>
               <div className="text-[11px] text-slate-500">{analytics.summary.activeCafes} active</div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Total Orders</div>
-              <div className="mt-1 text-2xl font-black text-blueink">{analytics.summary.totalOrders}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-blueink">{analytics.summary.totalOrders}</div>
               <div className="text-[11px] text-slate-500">Across your cafes</div>
-            </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard
+              spotlightColor="rgba(16, 185, 129, 0.14)"
+              className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm"
+            >
               <div className="text-[11px] font-bold uppercase text-emerald-800">Today's Sales</div>
-              <div className="mt-1 text-2xl font-black text-emerald-700">
+              <div className="kpi-value mt-1 text-2xl font-black text-emerald-700">
                 ₹{Number(analytics.summary.dailySales).toLocaleString("en-IN")}
               </div>
-            </div>
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard
+              spotlightColor="rgba(99, 102, 241, 0.14)"
+              className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-sm"
+            >
               <div className="text-[11px] font-bold uppercase text-indigo-800">30-Day Sales</div>
-              <div className="mt-1 text-2xl font-black text-indigo-700">
+              <div className="kpi-value mt-1 text-2xl font-black text-indigo-700">
                 ₹{Number(analytics.summary.monthlySales).toLocaleString("en-IN")}
               </div>
-            </div>
+            </SpotlightCard>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
@@ -502,12 +521,50 @@ export function FranchiseDashboardPage({ authContext, onRefreshAuth, onLoggedOut
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-1">
+                <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-2">
                   <div className="font-bold text-slate-600">Cafe Admin(s):</div>
                   {c.admin_members && c.admin_members.length > 0 ? (
                     c.admin_members.map((adm) => (
-                      <div key={adm.user_id}>
-                        {adm.full_name} ({adm.email})
+                      <div key={adm.user_id} className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-navy">{adm.full_name}</span>{" "}
+                          <span className="text-slate-500">({adm.email})</span>
+                          {!adm.is_active && (
+                            <span className="ml-1.5 rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                              Suspended
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAdminResetTarget({ cafeId: c.id, userId: adm.user_id, email: adm.email });
+                              setAdminResetPassword("");
+                            }}
+                            className="rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px] font-semibold text-blueink hover:bg-blue-50"
+                          >
+                            Reset PW
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAdminSuspendTarget({
+                                cafeId: c.id,
+                                userId: adm.user_id,
+                                email: adm.email,
+                                nextActive: !adm.is_active,
+                              })
+                            }
+                            className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                              adm.is_active
+                                ? "border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                                : "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"
+                            }`}
+                          >
+                            {adm.is_active ? "Suspend" : "Activate"}
+                          </button>
+                        </div>
                       </div>
                     ))
                   ) : (
@@ -1127,6 +1184,95 @@ export function FranchiseDashboardPage({ authContext, onRefreshAuth, onLoggedOut
           await loadAll();
         }}
         onCancel={() => setConfirmArchiveCafe(null)}
+      />
+
+      {adminResetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              const res = await invokeUserProvisioning({
+                action: "reset_user_password",
+                franchiseId: franchise.franchise_id,
+                cafeId: adminResetTarget.cafeId,
+                targetUserId: adminResetTarget.userId,
+                password: adminResetPassword,
+              });
+              setBusy(false);
+              if (!res.success) {
+                setFeedback({ type: "error", message: res.error || "Could not reset Cafe Admin password." });
+                toast.error(res.error || "Could not reset Cafe Admin password.");
+                return;
+              }
+              const email = adminResetTarget.email;
+              setAdminResetTarget(null);
+              setAdminResetPassword("");
+              setFeedback({ type: "success", message: `Password updated for ${email}.` });
+              toast.success(`Password updated for ${email}.`);
+            }}
+            className="w-full max-w-md rounded-2xl bg-white p-5 space-y-3 shadow-xl"
+          >
+            <h3 className="font-display text-lg font-bold text-navy">Reset Cafe Admin Password</h3>
+            <p className="text-xs text-slate-500">
+              Set a new temporary password for <strong>{adminResetTarget.email}</strong>.
+            </p>
+            <input
+              type="password"
+              required
+              minLength={8}
+              placeholder="New Password (min 8 chars)"
+              value={adminResetPassword}
+              onChange={(e) => setAdminResetPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAdminResetTarget(null)} className="rounded-xl border px-4 py-2 text-xs font-bold">
+                Cancel
+              </button>
+              <button type="submit" disabled={busy} className="rounded-xl bg-blueink px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {busy ? "Updating..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(adminSuspendTarget)}
+        title={adminSuspendTarget?.nextActive ? "Reactivate Cafe Admin" : "Suspend Cafe Admin"}
+        message={
+          adminSuspendTarget?.nextActive
+            ? `Reactivate account access for ${adminSuspendTarget?.email}?`
+            : `Suspend account access for ${adminSuspendTarget?.email}? They will be blocked from signing in.`
+        }
+        confirmLabel={adminSuspendTarget?.nextActive ? "Activate" : "Suspend"}
+        destructive={!adminSuspendTarget?.nextActive}
+        loading={busy}
+        onConfirm={async () => {
+          if (!adminSuspendTarget) return;
+          setBusy(true);
+          const res = await invokeUserProvisioning({
+            action: "set_user_active",
+            franchiseId: franchise.franchise_id,
+            cafeId: adminSuspendTarget.cafeId,
+            targetUserId: adminSuspendTarget.userId,
+            isActive: adminSuspendTarget.nextActive,
+            suspendedReason: adminSuspendTarget.nextActive ? undefined : "Suspended by Franchise Admin",
+          });
+          setBusy(false);
+          const targetEmail = adminSuspendTarget.email;
+          const nextActive = adminSuspendTarget.nextActive;
+          setAdminSuspendTarget(null);
+          if (!res.success) {
+            setFeedback({ type: "error", message: res.error || "Could not update Cafe Admin status." });
+            toast.error(res.error || "Could not update Cafe Admin status.");
+            return;
+          }
+          toast.success(nextActive ? `Reactivated ${targetEmail}.` : `Suspended ${targetEmail}.`);
+          await loadAll();
+        }}
+        onCancel={() => setAdminSuspendTarget(null)}
       />
     </PortalLayout>
   );

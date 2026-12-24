@@ -110,6 +110,17 @@ export function OrderDetailsModal({
             </span>
           </div>
 
+          {order.notes && order.notes.trim().length > 0 && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                Special Instructions
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-amber-950">
+                {order.notes}
+              </p>
+            </div>
+          )}
+
           <div className="mt-5">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
               Update Order Status

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { CaforaLogo } from "../../components/brand/CaforaLogo";
 import { SeoHead } from "../../components/seo/SeoHead";
+import { ShinyText } from "../../components/ui/ShinyText";
+import { SpotlightCard } from "../../components/ui/SpotlightCard";
 
 interface Props {
   onSignIn: () => void;
@@ -210,7 +212,9 @@ export function LandingPage({ onSignIn }: Props) {
             <div className="space-y-6 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-gold/35 bg-gold/10 px-3.5 py-1 text-[11px] font-bold tracking-wide text-gold">
                 <span className="h-2 w-2 rounded-full bg-gold" />
-                <span>Multi-Franchise Hospitality Operating System</span>
+                <ShinyText speedSeconds={4.5}>
+                  Multi-Franchise Hospitality Operating System
+                </ShinyText>
               </div>
 
               <h1 className="font-display text-4xl font-bold uppercase tracking-tight leading-[1.08] sm:text-5xl lg:text-6xl">
@@ -227,13 +231,13 @@ export function LandingPage({ onSignIn }: Props) {
                 <button
                   type="button"
                   onClick={onSignIn}
-                  className="rounded-xl bg-gold px-6 py-3 text-sm font-black text-navy shadow-lg hover:opacity-95 transition-transform active:scale-[0.98]"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gold px-6 py-3 text-sm font-black text-navy shadow-lg hover:opacity-95 transition-transform active:scale-[0.98]"
                 >
                   Open Staff &amp; Admin Portal →
                 </button>
                 <a
                   href="#features"
-                  className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/15 transition-colors"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-bold text-white hover:bg-white/15 transition-colors"
                 >
                   Explore Features
                 </a>
@@ -241,7 +245,11 @@ export function LandingPage({ onSignIn }: Props) {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-2xl backdrop-blur-lg space-y-4">
+              <SpotlightCard
+                theme="dark"
+                className="rounded-3xl border border-white/15 bg-white/[0.07] p-5 shadow-2xl backdrop-blur-lg"
+              >
+                <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <div>
                     <div className="text-xs font-bold text-white">Live Service Workflow</div>
@@ -272,7 +280,8 @@ export function LandingPage({ onSignIn }: Props) {
                     </span>
                   </div>
                 </div>
-              </div>
+                </div>
+              </SpotlightCard>
             </div>
           </div>
         </section>
@@ -294,19 +303,22 @@ export function LandingPage({ onSignIn }: Props) {
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map((feat) => (
-              <article
+              <SpotlightCard
                 key={feat.title}
+                theme="light"
                 className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
               >
-                <div
-                  aria-hidden="true"
-                  className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-xl"
-                >
-                  {feat.icon}
-                </div>
-                <h3 className="font-display text-lg font-bold text-navy">{feat.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">{feat.description}</p>
-              </article>
+                <article className="h-full">
+                  <div
+                    aria-hidden="true"
+                    className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-xl"
+                  >
+                    {feat.icon}
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-navy">{feat.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600">{feat.description}</p>
+                </article>
+              </SpotlightCard>
             ))}
           </div>
         </section>

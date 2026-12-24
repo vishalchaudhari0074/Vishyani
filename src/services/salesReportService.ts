@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 import { apiRequest, isSpringBackendEnabled } from "./apiClient";
-import { mapDbOrderToOrderDetails } from "./orderService";
+import { chunkIds, mapDbOrderToOrderDetails } from "./orderService";
 import type {
   OrderDetails,
   DateFilterOptions,
@@ -121,21 +121,23 @@ export async function fetchSalesReportData(
 
     if (dbOrders && dbOrders.length > 0) {
       const orderRowIds = dbOrders.map((o: any) => o.id);
-      const { data: dbItems, error: itemsErr } = await supabase
-        .from("order_items")
-        .select("*")
-        .eq("cafe_id", cafeId)
-        .in("order_id", orderRowIds);
-
-      if (itemsErr) {
-        throw new Error(itemsErr.message || "Failed to fetch sales report items.");
-      }
-
       const itemsByOrderId = new Map<string, any[]>();
-      for (const item of dbItems || []) {
-        const list = itemsByOrderId.get(item.order_id) || [];
-        list.push(item);
-        itemsByOrderId.set(item.order_id, list);
+      for (const idChunk of chunkIds(orderRowIds)) {
+        const { data: dbItems, error: itemsErr } = await supabase
+          .from("order_items")
+          .select("*")
+          .eq("cafe_id", cafeId)
+          .in("order_id", idChunk);
+
+        if (itemsErr) {
+          throw new Error(itemsErr.message || "Failed to fetch sales report items.");
+        }
+
+        for (const item of dbItems || []) {
+          const list = itemsByOrderId.get(item.order_id) || [];
+          list.push(item);
+          itemsByOrderId.set(item.order_id, list);
+        }
       }
 
       ordersList = dbOrders.map((o: any) =>

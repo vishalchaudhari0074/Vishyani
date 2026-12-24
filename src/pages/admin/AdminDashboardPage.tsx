@@ -13,6 +13,11 @@ import {
 import { fetchAllRewardRequests } from "../../services/rewardService";
 import { fetchCafeTablesWithQR } from "../../services/tableQrService";
 import { fetchCafeActivityLogs, fetchCafeDetailsAndSettings } from "../../services/cafeSettingsService";
+import {
+  fetchPersistentNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../../services/notificationService";
 import { logoutAdmin } from "../../services/authService";
 import type { BrandTheme } from "../../utils/themeUtils";
 import type { OrderDetails, OrderStatus, MenuItem, Category } from "../../types";
@@ -32,6 +37,7 @@ import { TablesAndQRTab } from "../../components/admin/TablesAndQRTab";
 import { CafeSettingsTab } from "../../components/admin/CafeSettingsTab";
 import { CafeStaffTab } from "../../components/admin/CafeStaffTab";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
+import { SpotlightCard } from "../../components/ui/SpotlightCard";
 import { useToast } from "../../components/ui/ToastProvider";
 import alarmSound from "../../assets/alarm_classic.mp3";
 import {
@@ -119,6 +125,7 @@ export function AdminDashboardPage({
 
   const [pendingNewOrderModalQueue, setPendingNewOrderModalQueue] = useState<OrderDetails[]>([]);
   const [confirmDeleteOrderTarget, setConfirmDeleteOrderTarget] = useState<OrderDetails | null>(null);
+  const [historyVisibleCount, setHistoryVisibleCount] = useState(25);
   const toast = useToast();
   const alarmAudioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -319,6 +326,47 @@ export function AdminDashboardPage({
           setActivityLogs(logs);
         }
 
+        if (can("orders", "order_management")) {
+          const persistent = await fetchPersistentNotifications(cafeCtx.cafe_id, 30).catch(() => null);
+          if (persistent && persistent.items.length > 0) {
+            const dbNotifs: AdminNotification[] = persistent.items
+              .filter((n) => !n.isRead)
+              .map((n) => {
+                const meta = n.metadata || {};
+                const orderNum =
+                  typeof meta.order_number === "string"
+                    ? meta.order_number
+                    : typeof meta.orderId === "string"
+                      ? meta.orderId
+                      : n.title;
+                const mappedType: AdminNotification["type"] = n.type.toUpperCase().includes("REWARD")
+                  ? "reward_request"
+                  : n.type.toUpperCase().includes("STATUS")
+                    ? "status_change"
+                    : "new_order";
+                return {
+                  id: `db_${n.id}`,
+                  type: mappedType,
+                  orderId: orderNum,
+                  tableNumber: typeof meta.table_number === "number" ? meta.table_number : 0,
+                  customerName: typeof meta.customer_name === "string" ? meta.customer_name : n.title,
+                  amount: typeof meta.total_amount === "number" ? meta.total_amount : 0,
+                  itemsCount: typeof meta.items_count === "number" ? meta.items_count : 1,
+                  timestamp: new Date(n.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  createdAt: new Date(n.createdAt).getTime() || Date.now(),
+                  isUnread: true,
+                };
+              });
+            if (dbNotifs.length > 0) {
+              setNotifications((prev) => {
+                const seen = new Set(prev.map((p) => p.id));
+                const fresh = dbNotifs.filter((d) => !seen.has(d.id));
+                return fresh.length > 0 ? [...fresh, ...prev].slice(0, 60) : prev;
+              });
+            }
+          }
+        }
+
         setOrders(ordersRes);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : "Failed to load cafe operations.");
@@ -333,26 +381,42 @@ export function AdminDashboardPage({
     loadAllData(true);
   }, [loadAllData]);
 
-  // Supabase Realtime scoped by cafe_id + light fallback refresh when tab is visible
+  // Supabase Realtime scoped by cafe_id with 300ms burst debounce + fallback refresh
   useEffect(() => {
     if (!cafeCtx || !supabase) return;
+
+    let debounceTimer: number | undefined;
+    const scheduleRefresh = () => {
+      if (debounceTimer !== undefined) {
+        window.clearTimeout(debounceTimer);
+      }
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = undefined;
+        loadAllData(false);
+      }, 300);
+    };
 
     const channel = supabase
       .channel(`cafe-ops-${cafeCtx.cafe_id}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "orders", filter: `cafe_id=eq.${cafeCtx.cafe_id}` },
-        () => loadAllData(false)
+        scheduleRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "cafe_tables", filter: `cafe_id=eq.${cafeCtx.cafe_id}` },
-        () => loadAllData(false)
+        scheduleRefresh
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "reward_verification_requests", filter: `cafe_id=eq.${cafeCtx.cafe_id}` },
-        () => loadAllData(false)
+        scheduleRefresh
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notifications", filter: `cafe_id=eq.${cafeCtx.cafe_id}` },
+        scheduleRefresh
       )
       .subscribe();
 
@@ -363,6 +427,9 @@ export function AdminDashboardPage({
     }, 15000);
 
     return () => {
+      if (debounceTimer !== undefined) {
+        window.clearTimeout(debounceTimer);
+      }
       supabase?.removeChannel(channel);
       clearInterval(fallbackInterval);
     };
@@ -565,29 +632,32 @@ export function AdminDashboardPage({
       ) : activeTab === "dashboard" ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Today's Orders</div>
-              <div className="mt-1 text-2xl font-black text-navy">{todayOrders.length}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-navy">{todayOrders.length}</div>
               <div className="text-[11px] text-slate-500">{activeTodayOrders.length} active</div>
-            </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard
+              spotlightColor="rgba(16, 185, 129, 0.14)"
+              className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm"
+            >
               <div className="text-[11px] font-bold uppercase text-emerald-800">Today's Net Sales</div>
-              <div className="mt-1 text-2xl font-black text-emerald-700">
+              <div className="kpi-value mt-1 text-2xl font-black text-emerald-700">
                 {currencySymbol}
                 {todaySalesTotal.toLocaleString("en-IN")}
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Occupied Tables</div>
-              <div className="mt-1 text-2xl font-black text-amber-600">
+              <div className="kpi-value mt-1 text-2xl font-black text-amber-600">
                 {tables.filter((t) => t.status === "Occupied").length} / {tables.length}
               </div>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            </SpotlightCard>
+            <SpotlightCard className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="text-[11px] font-bold uppercase text-slate-400">Menu Items</div>
-              <div className="mt-1 text-2xl font-black text-blueink">{menuItems.length}</div>
+              <div className="kpi-value mt-1 text-2xl font-black text-blueink">{menuItems.length}</div>
               <div className="text-[11px] text-slate-500">{categories.length} categories</div>
-            </div>
+            </SpotlightCard>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -596,8 +666,9 @@ export function AdminDashboardPage({
                 Active Kitchen Queue ({activeTodayOrders.length})
               </h2>
               <button
+                type="button"
                 onClick={() => loadAllData(false)}
-                className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold hover:bg-slate-50"
+                className="min-h-[36px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50"
               >
                 🔄 Refresh
               </button>
@@ -804,13 +875,19 @@ export function AdminDashboardPage({
               type="search"
               placeholder="Search Order ID, customer name, or phone..."
               value={historySearch}
-              onChange={(e) => setHistorySearch(e.target.value)}
+              onChange={(e) => {
+                setHistorySearch(e.target.value);
+                setHistoryVisibleCount(25);
+              }}
               className="w-full sm:w-72 rounded-xl border border-slate-200 px-3 py-2 text-xs"
             />
             <div className="flex flex-wrap gap-2 text-xs">
               <select
                 value={historyDateFilter}
-                onChange={(e) => setHistoryDateFilter(e.target.value)}
+                onChange={(e) => {
+                  setHistoryDateFilter(e.target.value);
+                  setHistoryVisibleCount(25);
+                }}
                 className="rounded-xl border border-slate-200 px-3 py-2 font-semibold"
               >
                 <option value="all">All Dates</option>
@@ -819,7 +896,10 @@ export function AdminDashboardPage({
               </select>
               <select
                 value={historyStatusFilter}
-                onChange={(e) => setHistoryStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setHistoryStatusFilter(e.target.value);
+                  setHistoryVisibleCount(25);
+                }}
                 className="rounded-xl border border-slate-200 px-3 py-2 font-semibold"
               >
                 <option value="all">All Statuses</option>
@@ -830,29 +910,54 @@ export function AdminDashboardPage({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
-            {filteredHistoryOrders.map((o) => (
-              <div
-                key={o.orderId}
-                onClick={() => setSelectedOrder(o)}
-                className="flex flex-wrap items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50 text-xs"
-              >
-                <div>
-                  <div className="font-mono font-bold text-blueink">{o.orderId}</div>
-                  <div className="text-slate-600">
-                    Table {o.tableNumber} • {o.customer.name} (+91 {o.customer.phone}) • {formatOrderDateTime(o)}
+          <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-500">
+            <span>
+              Showing {Math.min(historyVisibleCount, filteredHistoryOrders.length)} of{" "}
+              {filteredHistoryOrders.length} orders
+            </span>
+          </div>
+
+          {filteredHistoryOrders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-12 text-center text-xs font-semibold text-slate-400">
+              No orders match your current search or filter.
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100">
+              {filteredHistoryOrders.slice(0, historyVisibleCount).map((o) => (
+                <div
+                  key={o.orderId}
+                  onClick={() => setSelectedOrder(o)}
+                  className="flex flex-wrap items-center justify-between gap-3 p-4 cursor-pointer hover:bg-slate-50 text-xs"
+                >
+                  <div>
+                    <div className="font-mono font-bold text-blueink">{o.orderId}</div>
+                    <div className="text-slate-600">
+                      Table {o.tableNumber} • {o.customer.name} (+91 {o.customer.phone}) • {formatOrderDateTime(o)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="kpi-value font-black text-navy text-sm">
+                      {currencySymbol}
+                      {o.totalAmount}
+                    </span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold">{o.status}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="font-black text-navy text-sm">
-                    {currencySymbol}
-                    {o.totalAmount}
-                  </span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold">{o.status}</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {filteredHistoryOrders.length > historyVisibleCount && (
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={() => setHistoryVisibleCount((prev) => prev + 25)}
+                className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-navy shadow-sm hover:bg-slate-50"
+              >
+                Load More Orders ({filteredHistoryOrders.length - historyVisibleCount} remaining)
+              </button>
+            </div>
+          )}
         </div>
       ) : activeTab === "rewards" ? (
         <Suspense fallback={<div className="py-12 text-center text-xs text-slate-400">Loading Rewards Console...</div>}>
@@ -912,8 +1017,16 @@ export function AdminDashboardPage({
           notifications={notifications}
           currencySymbol={currencySymbol}
           onClose={() => setIsNotificationOpen(false)}
-          onClearAll={() => setNotifications([])}
-          onClearNotification={(id) => setNotifications((prev) => prev.filter((n) => n.id !== id))}
+          onClearAll={() => {
+            setNotifications([]);
+            markAllNotificationsRead(cafeCtx.cafe_id).catch(() => {});
+          }}
+          onClearNotification={(id) => {
+            setNotifications((prev) => prev.filter((n) => n.id !== id));
+            if (id.startsWith("db_")) {
+              markNotificationRead(cafeCtx.cafe_id, id.slice(3)).catch(() => {});
+            }
+          }}
           onSelectOrder={(orderId) => {
             const ord = orders.find((o) => o.orderId === orderId);
             if (ord) setSelectedOrder(ord);
